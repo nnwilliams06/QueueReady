@@ -1,5 +1,5 @@
 from flask import Flask, jsonify, request
-app = Flask(_name_)
+app = Flask(__name__)
  
 # Simulated employee data for the Alpha release.
 employees = {
@@ -65,7 +65,7 @@ recommendations = {
  
 @app.get("/")
 def home():
-return jsonify({
+    return jsonify({
 "application": "QueueReady",
 "release": "Alpha",
 "status": "API running"
