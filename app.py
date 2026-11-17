@@ -1,6 +1,6 @@
 from flask import Flask, jsonify, request
  
-app = Flask(__name__)
+app = Flask(_name_)
  
 # Simulated employee data for the Alpha release.
 employees = {
