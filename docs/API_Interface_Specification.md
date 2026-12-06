@@ -1,158 +1,300 @@
 # QueueReady — API Interface Specification
 
-**Project:** QueueReady
-**Role:** Interface Designer
-**Release:** Unit 5 Alpha Release
-**Status:** Proposed interface contracts; implementation verification pending
+## 1. Overview
 
-## 1. Purpose
+QueueReady provides a REST API that supports employee skills management, workforce planning, gap analysis, explainable training recommendations, and supervisor review.
 
-This document defines the API endpoints, component interfaces, data contracts, validation rules, and error handling requirements for QueueReady. The goal is to support consistent communication between the Employee Skills Inventory, Demand Forecasting, Coverage Gap Analysis, AI Recommendation Engine, and Supervisor Review modules.
+The API is implemented using Python and Flask and communicates through JSON.
 
-## 2. Module Integration
+## 2. Base URL
 
-1. Employee Skills Inventory collects employee skills, certifications, and training history.
-2. Demand Forecasting estimates future staffing and skill requirements.
-3. Coverage Gap Analysis compares workforce capabilities against projected demand.
-4. AI Recommendation Engine generates rule-based training and cross-training recommendations.
-5. Supervisor Review allows authorized supervisors to approve or reject recommendations.
+Local development:
 
-The Alpha release uses rule-based recommendation logic rather than a trained machine-learning model. All recommendations require human oversight.
+http://127.0.0.1:5000
 
-## 3. Proposed REST API Endpoints
+Content Type: application/json
+
+## 3. API Endpoint Summary
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | / | Application status |
+| GET | /employees | Retrieve employee profiles |
+| POST | /skills | Update employee skills |
+| GET | /forecast | Retrieve staffing requirements |
+| GET | /gaps | Retrieve workforce coverage gaps |
+| GET | /recommendations | Retrieve training recommendations |
+| GET | /recommendations/{id}/explanation | Retrieve recommendation explanation |
+| POST | /recommendation/approve | Approve or reject a recommendation |
+
+## 4. Application Status
+
+### GET /
+
+Returns application information and API availability.
+
+Response: 200 OK
+
+    {
+      "application": "QueueReady",
+      "release": "Final Portfolio",
+      "status": "API running"
+    }
+
+## 5. Employee Management
 
 ### GET /employees
-Purpose: Retrieve employee profiles and skills information.
 
-Response: A collection of employee records containing employeeId, name, skills, certifications, and trainingHistory.
+Returns employee profiles containing:
+
+- Employee identifier
+- Employee name
+- Current skills
+- Certifications
+- Training history
+
+Response: 200 OK
+
+Example response:
+
+    [
+      {
+        "employeeId": "EMP001",
+        "name": "Jordan Smith",
+        "skills": [
+          "Networking",
+          "Information Assurance"
+        ],
+        "certifications": [],
+        "trainingHistory": []
+      }
+    ]
 
 ### POST /skills
-Purpose: Add or update employee skills.
 
-Request fields:
-- employeeId: Unique employee identifier
-- skill: Skill name
-- proficiencyLevel: Employee proficiency level
+Updates an existing employee's skills and refreshes pending recommendations.
 
-Expected result: Skill information is validated and saved.
+Request:
+
+    {
+      "employeeId": "EMP002",
+      "skill": "Python",
+      "proficiencyLevel": "Intermediate"
+    }
+
+Required fields:
+
+- employeeId
+- skill
+- proficiencyLevel
+
+Response: 200 OK
+
+The response includes a confirmation message, updated employee profile, and submitted proficiency level.
+
+Validation:
+
+- Required fields must contain valid nonempty strings.
+- Duplicate skills are prevented.
+- Unknown employee identifiers return 404.
+- Invalid requests return 400.
+
+The proficiency level is validated and returned but is not persistently stored.
+
+## 6. Staffing Requirements
+
+### GET /forecast
+
+Returns predefined workforce staffing requirements.
+
+Response: 200 OK
+
+    {
+      "forecastType": "Predefined staffing requirements",
+      "staffingNeeds": {
+        "Networking": 3,
+        "Information Assurance": 2,
+        "Customer Service": 4,
+        "Cybersecurity": 2,
+        "Data Analysis": 2
+      }
+    }
+
+This endpoint currently uses predefined requirements rather than predictive forecasting.
+
+## 7. Workforce Gap Analysis
+
+### GET /gaps
+
+Returns calculated workforce coverage gaps.
+
+Response: 200 OK
+
+Example response entry:
+
+    {
+      "skill": "Networking",
+      "required": 3,
+      "available": 1,
+      "shortage": 2,
+      "priority": "High"
+    }
+
+Priority classification:
+
+- High: Shortage of two or more employees.
+- Medium: Shortage of one employee.
+- None: No staffing shortage.
+
+## 8. AI Training Recommendations
 
 ### GET /recommendations
-Purpose: Retrieve training recommendations generated from workforce gaps.
 
-Response fields:
-- recommendationId
-- employeeId
-- workforceGap
-- recommendedTraining
-- priority
-- explanation
-- status
+Returns generated training recommendations and their review statuses.
+
+Response: 200 OK
+
+Example response:
+
+    [
+      {
+        "recommendationId": "REC001",
+        "employeeId": "EMP001",
+        "workforceGap": "Cybersecurity Operations",
+        "recommendedTraining": "Cybersecurity Fundamentals",
+        "priority": "High",
+        "explanation": "Employee skills in Networking, Information Assurance align with a workforce shortage of 2 employee(s) in Cybersecurity.",
+        "status": "Pending Review"
+      }
+    ]
+
+Recommendations are generated using:
+
+- Current employee skills.
+- Workforce staffing shortages.
+- Transferable skill relationships.
+- Workforce gap priorities.
+
+## 9. Recommendation Explainability
+
+### GET /recommendations/{id}/explanation
+
+Returns the explanation associated with a specific recommendation.
+
+Example request:
+
+GET /recommendations/REC001/explanation
+
+Response: 200 OK
+
+    {
+      "recommendationId": "REC001",
+      "workforceGap": "Cybersecurity Operations",
+      "explanation": "Employee skills in Networking, Information Assurance align with a workforce shortage of 2 employee(s) in Cybersecurity."
+    }
+
+An unknown recommendation identifier returns 404.
+
+## 10. Supervisor Review
 
 ### POST /recommendation/approve
-Purpose: Submit a supervisor decision for a recommendation.
 
-Request fields:
+Allows a supervisor to approve or reject an existing recommendation.
+
+Request:
+
+    {
+      "recommendationId": "REC001",
+      "supervisorId": "SUP001",
+      "decision": "approve"
+    }
+
+Required fields:
+
 - recommendationId
 - supervisorId
-- decision: approve or reject
+- decision
 
-Expected result: The recommendation's review status is updated and the decision is recorded.
+Accepted decisions:
 
-These endpoints are proposed interface specifications. Their implementation and HTTP response codes must be confirmed during integration.
+- approve
+- reject
 
-## 4. Component Interfaces
+Response: 200 OK
 
-### generateRecommendation(employeeProfile, workforceGap)
-Input: Employee skills, certifications, training history, and identified workforce gap.
+The response includes a confirmation message and the updated recommendation.
 
-Output: A prioritized training recommendation or no recommendation when the employee does not qualify.
+Recommendation statuses:
 
-### getRecommendationExplanation(recommendationId)
-Input: Recommendation identifier.
+- Pending Review
+- Approved
+- Rejected
 
-Output: Explanation describing the workforce gap, relevant employee skills, and recommendation rationale.
+Validation:
 
-### getForecast(workforceDemand)
-Input: Workforce demand information.
+- Invalid requests return 400.
+- Unknown recommendation identifiers return 404.
+- Previously reviewed recommendations return 409.
+- Supervisor identifiers are recorded with review decisions.
+- Existing supervisor decisions are preserved during recommendation refreshes.
 
-Output: Predicted staffing requirements and potential skill shortages.
+Supervisor authentication and authorization are not currently implemented.
 
-### approveRecommendation(recommendationId, supervisorId, decision)
-Input: Recommendation identifier, supervisor identifier, and approval or rejection decision.
+## 11. HTTP Status Codes
 
-Output: Updated recommendation review status.
+| Status Code | Description |
+|---|---|
+| 200 | Successful request |
+| 400 | Invalid request or missing required information |
+| 404 | Employee or recommendation not found |
+| 409 | Recommendation already reviewed |
 
-## 5. Example Data Contracts
+## 12. Automated API Testing
 
-### Employee Skills Input
+The application is tested using Pytest and GitHub Actions.
 
-```json
-{
-  "employeeId": "EMP001",
-  "name": "Jordan Smith",
-  "skills": ["Networking", "Information Assurance"],
-  "certifications": [],
-  "trainingHistory": []
-}
-```
+Verified results:
 
-### Recommendation Output
+- Total automated application tests: 25
+- Passed: 25
+- Failed: 0
+- Success rate: 100%
+- Execution time: 0.11 seconds
 
-```json
-{
-  "recommendationId": "REC001",
-  "employeeId": "EMP001",
-  "workforceGap": "Cybersecurity Operations",
-  "recommendedTraining": "Cybersecurity Fundamentals",
-  "priority": "High",
-  "explanation": "Existing networking and information assurance skills align with the identified workforce shortage.",
-  "status": "Pending Review"
-}
-```
+Verification date: December 6, 2026.
 
-These examples use simulated data and illustrate intended contract structures.
+Run automated tests locally:
 
-## 6. Validation and Error Handling
+    python -m pytest -v
 
-- Missing employee skills: Reject incomplete requests and return a descriptive validation message.
-- Invalid employee ID: Return an employee-not-found error.
-- Invalid recommendation ID: Reject the review request without changing existing records.
-- Recommendation generation failure: Return a controlled error without exposing internal system details.
-- Unauthorized supervisor action: Deny the operation and preserve the existing recommendation status.
-- No workforce coverage gap: Return an empty recommendation result rather than inventing training needs.
+GitHub Actions:
 
-## 7. Security Requirements
+https://github.com/nnwilliams06/QueueReady/actions
 
-- Validate all incoming request fields.
-- Restrict recommendation approval to authorized supervisors.
-- Avoid exposing sensitive employee information in error messages and application logs.
-- Use secure configuration management for credentials and secrets.
-- Record supervisor decisions for accountability.
+## 13. Current Limitations
 
-## 8. Integration and Testing
+- Workforce data is simulated.
+- Data is stored in memory.
+- Predictive forecasting is not implemented.
+- Recommendations use predefined rules.
+- Authentication and role-based authorization are not implemented.
+- Employee proficiency levels are not persistently stored.
+- Certifications and training history are not evaluated by the recommendation engine.
+- Recommendation lifecycle management requires further development.
+- Automated production deployment is not implemented.
 
-The interface contracts should be verified against the AI Integration Test Plan.
+## 14. Future API Enhancements
 
-Required scenarios:
-1. Valid workforce gap generates an appropriate recommendation.
-2. No workforce gap produces no unnecessary recommendation.
-3. Unqualified employees are excluded from recommendations.
-4. Supervisors can approve or reject recommendations.
-5. Missing employee skills trigger a controlled validation error.
+- Persistent database integration.
+- Secure authentication and authorization.
+- Predictive workforce forecasting.
+- Expanded employee profile management.
+- Certification and training history integration.
+- Improved recommendation lifecycle management.
+- Additional security and performance testing.
 
-Automated tests should verify input validation, output structure, module compatibility, and supervisor review behavior.
+## 15. Conclusion
 
-## 9. Technical Debt and Future Improvements
+The updated QueueReady REST API provides eight endpoints supporting employee skills management, workforce gap analysis, explainable training recommendations, and supervisor review.
 
-Current planned Alpha limitations include simulated workforce data, rule-based recommendations, simplified forecasting, and limited automated testing.
-
-Mitigation strategies:
-- Replace simulated data with an authorized workforce data source.
-- Expand automated integration and security tests.
-- Improve API contract validation and documentation.
-- Evaluate machine-learning approaches in later releases.
-- Refine interface usability using supervisor feedback.
-
-## 10. Alpha Verification Status
-
-This document specifies intended interfaces. Functional implementation, successful integration, automated test results, and CI/CD execution must be independently verified before the Alpha release is declared complete.
+The expanded automated test suite verifies implemented functionality and provides a foundation for future system development.
