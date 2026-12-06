@@ -1,341 +1,300 @@
 # QueueReady — API Interface Specification
 
-**Project:** QueueReady
-**Role:** Interface Designer
-**Author:** Jordan Leach
-**Release:** Final Project Portfolio
+## 1. Overview
 
-## 1. Purpose
+QueueReady provides a REST API that supports employee skills management, workforce planning, gap analysis, explainable training recommendations, and supervisor review.
 
-This document defines the implemented REST API endpoints, data contracts, validation requirements, error handling, and integration behavior for QueueReady.
+The API is implemented using Python and Flask and communicates through JSON.
 
-QueueReady uses Flask to support employee skills management, rule-based training recommendations, and supervisor review.
+## 2. Base URL
 
-## 2. API Configuration
+Local development:
 
-- Framework: Flask
-- Programming Language: Python
-- Data Format: JSON
-- Base URL: http://127.0.0.1:5000
-- Content-Type: application/json
+http://127.0.0.1:5000
 
-## 3. Endpoint Summary
+Content Type: application/json
+
+## 3. API Endpoint Summary
 
 | Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | / | Check application availability |
+|---|---|---|
+| GET | / | Application status |
 | GET | /employees | Retrieve employee profiles |
-| POST | /skills | Add employee skills |
+| POST | /skills | Update employee skills |
+| GET | /forecast | Retrieve staffing requirements |
+| GET | /gaps | Retrieve workforce coverage gaps |
 | GET | /recommendations | Retrieve training recommendations |
-| POST | /recommendation/approve | Approve or reject recommendations |
+| GET | /recommendations/{id}/explanation | Retrieve recommendation explanation |
+| POST | /recommendation/approve | Approve or reject a recommendation |
 
-## 4. Endpoint Documentation
+## 4. Application Status
 
 ### GET /
 
-Returns application information and verifies API availability.
+Returns application information and API availability.
 
-**Response: 200 OK**
+Response: 200 OK
 
-```json
-{
-  "application": "QueueReady",
-  "release": "Alpha",
-  "status": "API running"
-}
-```
+    {
+      "application": "QueueReady",
+      "release": "Final Portfolio",
+      "status": "API running"
+    }
+
+## 5. Employee Management
 
 ### GET /employees
 
-Retrieves all available employee profiles.
+Returns employee profiles containing:
 
-**Response: 200 OK**
+- Employee identifier
+- Employee name
+- Current skills
+- Certifications
+- Training history
 
-Example employee record within the returned array:
+Response: 200 OK
 
-```json
-{
-  "employeeId": "EMP001",
-  "name": "Jordan Smith",
-  "skills": [
-    "Networking",
-    "Information Assurance"
-  ],
-  "certifications": [],
-  "trainingHistory": []
-}
-```
+Example response:
+
+    [
+      {
+        "employeeId": "EMP001",
+        "name": "Jordan Smith",
+        "skills": [
+          "Networking",
+          "Information Assurance"
+        ],
+        "certifications": [],
+        "trainingHistory": []
+      }
+    ]
 
 ### POST /skills
 
-Adds a skill to an existing employee profile.
+Updates an existing employee's skills and refreshes pending recommendations.
 
-**Request Body**
+Request:
 
-```json
-{
-  "employeeId": "EMP001",
-  "skill": "Python",
-  "proficiencyLevel": "Intermediate"
-}
-```
+    {
+      "employeeId": "EMP002",
+      "skill": "Python",
+      "proficiencyLevel": "Intermediate"
+    }
 
-**Required Fields**
+Required fields:
 
-| Field | Type | Description |
-|-------|------|-------------|
-| employeeId | String | Unique employee identifier |
-| skill | String | Skill being added |
-| proficiencyLevel | String | Employee proficiency level |
+- employeeId
+- skill
+- proficiencyLevel
 
-**Response: 200 OK**
+Response: 200 OK
 
-```json
-{
-  "message": "Employee skill updated",
-  "employee": {
-    "employeeId": "EMP001",
-    "name": "Jordan Smith",
-    "skills": [
-      "Networking",
-      "Information Assurance",
-      "Python"
-    ],
-    "certifications": [],
-    "trainingHistory": []
-  },
-  "proficiencyLevel": "Intermediate"
-}
-```
+The response includes a confirmation message, updated employee profile, and submitted proficiency level.
 
-**Possible Status Codes**
+Validation:
 
-- 200: Employee skill successfully updated.
-- 400: Missing or invalid request fields.
-- 404: Employee not found.
+- Required fields must contain valid nonempty strings.
+- Duplicate skills are prevented.
+- Unknown employee identifiers return 404.
+- Invalid requests return 400.
 
-Duplicate skills are not added to the employee profile.
-Proficiency levels are validated and returned but are not persistently stored.
+The proficiency level is validated and returned but is not persistently stored.
+
+## 6. Staffing Requirements
+
+### GET /forecast
+
+Returns predefined workforce staffing requirements.
+
+Response: 200 OK
+
+    {
+      "forecastType": "Predefined staffing requirements",
+      "staffingNeeds": {
+        "Networking": 3,
+        "Information Assurance": 2,
+        "Customer Service": 4,
+        "Cybersecurity": 2,
+        "Data Analysis": 2
+      }
+    }
+
+This endpoint currently uses predefined requirements rather than predictive forecasting.
+
+## 7. Workforce Gap Analysis
+
+### GET /gaps
+
+Returns calculated workforce coverage gaps.
+
+Response: 200 OK
+
+Example response entry:
+
+    {
+      "skill": "Networking",
+      "required": 3,
+      "available": 1,
+      "shortage": 2,
+      "priority": "High"
+    }
+
+Priority classification:
+
+- High: Shortage of two or more employees.
+- Medium: Shortage of one employee.
+- None: No staffing shortage.
+
+## 8. AI Training Recommendations
 
 ### GET /recommendations
 
-Retrieves available rule-based training recommendations and their review status.
+Returns generated training recommendations and their review statuses.
 
-**Response: 200 OK**
+Response: 200 OK
 
-```json
-[
-  {
-    "recommendationId": "REC001",
-    "employeeId": "EMP001",
-    "workforceGap": "Cybersecurity Operations",
-    "recommendedTraining": "Cybersecurity Fundamentals",
-    "priority": "High",
-    "explanation": "Existing employee skills align with the workforce shortage.",
-    "status": "Pending Review"
-  }
-]
-```
+Example response:
+
+    [
+      {
+        "recommendationId": "REC001",
+        "employeeId": "EMP001",
+        "workforceGap": "Cybersecurity Operations",
+        "recommendedTraining": "Cybersecurity Fundamentals",
+        "priority": "High",
+        "explanation": "Employee skills in Networking, Information Assurance align with a workforce shortage of 2 employee(s) in Cybersecurity.",
+        "status": "Pending Review"
+      }
+    ]
+
+Recommendations are generated using:
+
+- Current employee skills.
+- Workforce staffing shortages.
+- Transferable skill relationships.
+- Workforce gap priorities.
+
+## 9. Recommendation Explainability
+
+### GET /recommendations/{id}/explanation
+
+Returns the explanation associated with a specific recommendation.
+
+Example request:
+
+GET /recommendations/REC001/explanation
+
+Response: 200 OK
+
+    {
+      "recommendationId": "REC001",
+      "workforceGap": "Cybersecurity Operations",
+      "explanation": "Employee skills in Networking, Information Assurance align with a workforce shortage of 2 employee(s) in Cybersecurity."
+    }
+
+An unknown recommendation identifier returns 404.
+
+## 10. Supervisor Review
 
 ### POST /recommendation/approve
 
-Records a supervisor's decision to approve or reject an existing recommendation.
+Allows a supervisor to approve or reject an existing recommendation.
 
-**Request Body**
+Request:
 
-```json
-{
-  "recommendationId": "REC001",
-  "supervisorId": "SUP001",
-  "decision": "approve"
-}
-```
+    {
+      "recommendationId": "REC001",
+      "supervisorId": "SUP001",
+      "decision": "approve"
+    }
 
-**Required Fields**
+Required fields:
 
-| Field | Type | Description |
-|-------|------|-------------|
-| recommendationId | String | Unique recommendation identifier |
-| supervisorId | String | Supervisor identifier |
-| decision | String | approve or reject |
+- recommendationId
+- supervisorId
+- decision
 
-**Response: 200 OK**
+Accepted decisions:
 
-```json
-{
-  "message": "Supervisor decision recorded",
-  "recommendation": {
-    "recommendationId": "REC001",
-    "employeeId": "EMP001",
-    "workforceGap": "Cybersecurity Operations",
-    "recommendedTraining": "Cybersecurity Fundamentals",
-    "priority": "High",
-    "explanation": "Existing employee skills align with the workforce shortage.",
-    "status": "Approved",
-    "reviewedBy": "SUP001"
-  }
-}
-```
+- approve
+- reject
 
-**Possible Status Codes**
+Response: 200 OK
 
-- 200: Supervisor decision successfully recorded.
-- 400: Missing identifiers or invalid decision.
-- 404: Recommendation not found.
-- 409: Recommendation has already been reviewed.
+The response includes a confirmation message and the updated recommendation.
 
-## 5. Component Interfaces
+Recommendation statuses:
 
-### Implemented Recommendation Function
+- Pending Review
+- Approved
+- Rejected
 
-`generate_recommendation(employee)`
+Validation:
 
-Accepts an employee profile and generates a rule-based training recommendation containing:
+- Invalid requests return 400.
+- Unknown recommendation identifiers return 404.
+- Previously reviewed recommendations return 409.
+- Supervisor identifiers are recorded with review decisions.
+- Existing supervisor decisions are preserved during recommendation refreshes.
 
-- Workforce gap
-- Recommended training
-- Priority level
-- Recommendation explanation
+Supervisor authentication and authorization are not currently implemented.
 
-Employees possessing Networking or Information Assurance skills receive a high-priority cybersecurity training recommendation.
+## 11. HTTP Status Codes
 
-Other employee profiles receive a medium-priority general cross-training recommendation.
-
-### Staffing Requirements Function
-
-`get_staffing_needs()`
-
-Returns a copy of predefined staffing requirements for:
-
-- Networking
-- Information Assurance
-- Customer Service
-- Cybersecurity
-- Data Analysis
-
-The staffing requirements module is not currently integrated into the recommendation engine.
-
-### Planned Component Interfaces
-
-The following interfaces were identified during architectural planning but are not fully implemented as independent functions:
-
-- generateRecommendation(employeeProfile, workforceGap)
-- getRecommendationExplanation(recommendationId)
-- getForecast(workforceDemand)
-- approveRecommendation(recommendationId, supervisorId, decision)
-
-Recommendation explanations and supervisor decisions are currently supported through the implemented REST API endpoints.
-
-## 6. HTTP Status Codes
-
-| Status Code | Meaning |
-|-------------|---------|
+| Status Code | Description |
+|---|---|
 | 200 | Successful request |
-| 400 | Invalid or incomplete request |
-| 404 | Requested resource not found |
-| 409 | Conflict with existing recommendation status |
+| 400 | Invalid request or missing required information |
+| 404 | Employee or recommendation not found |
+| 409 | Recommendation already reviewed |
 
-## 7. Validation and Error Handling
+## 12. Automated API Testing
 
-The API implements the following validation measures:
+The application is tested using Pytest and GitHub Actions.
 
-- Validates JSON request objects.
-- Rejects missing employee identifiers.
-- Rejects missing skill names.
-- Rejects missing proficiency levels.
-- Rejects unknown employee identifiers.
-- Rejects missing recommendation and supervisor identifiers.
-- Restricts decisions to approve or reject.
-- Rejects unknown recommendation identifiers.
-- Prevents duplicate recommendation reviews.
+Verified results:
 
-Example error response:
-
-```json
-{
-  "error": "Employee not found"
-}
-```
-
-## 8. Security and Ethical Considerations
-
-QueueReady maintains human oversight by requiring supervisor review before recommendations are marked as approved.
-
-Implemented safeguards include:
-
-- Request field validation.
-- Controlled error responses.
-- Duplicate review prevention.
-- Recommendation explanations.
-- Recording supervisor identifiers with review decisions.
-
-Supervisor authentication and role-based authorization are not currently implemented. These remain important security requirements for future releases.
-
-The recommendation engine uses predefined rules and should not be treated as an autonomous workforce decision-maker.
-
-## 9. Automated Testing
-
-The API is tested using Pytest and GitHub Actions.
-
-| Test Scenario | Verified Result |
-|---------------|-----------------|
-| API availability | Passed |
-| Employee retrieval | Passed |
-| Employee skill update | Passed |
-| Invalid employee identifier | Passed |
-| Missing skill validation | Passed |
-| Recommendation retrieval | Passed |
-| Recommendation approval | Passed |
-| Recommendation rejection | Passed |
-| Invalid recommendation identifier | Passed |
-| Duplicate recommendation review | Passed |
-
-### Baseline Test Results
-
-- Total tests: 10
-- Passed: 10
+- Total automated application tests: 25
+- Passed: 25
 - Failed: 0
 - Success rate: 100%
-- Test execution time: 0.10 seconds
+- Execution time: 0.11 seconds
 
-These results represent the verified baseline before final repository updates.
+Verification date: December 6, 2026.
 
-Run the automated tests locally using:
+Run automated tests locally:
 
-```bash
-python -m pytest -v
-```
+    python -m pytest -v
 
-GitHub Actions automatically executes the test suite on pushes and pull requests.
+GitHub Actions:
 
-[View GitHub Actions](https://github.com/nnwilliams06/QueueReady/actions)
+https://github.com/nnwilliams06/QueueReady/actions
 
-## 10. Technical Limitations
+## 13. Current Limitations
 
-- Employee and recommendation records are stored in memory.
-- Data changes are lost when the application restarts.
+- Workforce data is simulated.
+- Data is stored in memory.
+- Predictive forecasting is not implemented.
 - Recommendations use predefined rules.
-- Dynamic workforce forecasting is not implemented.
-- Staffing requirements are not integrated into recommendation generation.
-- Recommendations are initialized from simulated employee data.
-- Skill updates do not automatically regenerate recommendations.
-- Supervisor authentication is not implemented.
-- No-gap and employee qualification scenarios require further implementation and testing.
-- Missing employee skills profiles require additional validation within the recommendation engine.
+- Authentication and role-based authorization are not implemented.
+- Employee proficiency levels are not persistently stored.
+- Certifications and training history are not evaluated by the recommendation engine.
+- Recommendation lifecycle management requires further development.
+- Automated production deployment is not implemented.
 
-## 11. Future Improvements
+## 14. Future API Enhancements
 
-- Implement persistent database storage.
-- Integrate staffing requirements with coverage gap analysis.
-- Implement dynamic recommendation generation.
-- Introduce authentication and role-based authorization.
-- Expand API validation and automated test coverage.
-- Implement historical workforce forecasting.
-- Evaluate machine-learning recommendation approaches.
-- Develop a complete user-facing interface.
+- Persistent database integration.
+- Secure authentication and authorization.
+- Predictive workforce forecasting.
+- Expanded employee profile management.
+- Certification and training history integration.
+- Improved recommendation lifecycle management.
+- Additional security and performance testing.
 
-## 12. Conclusion
+## 15. Conclusion
 
-The QueueReady API provides a functional foundation for employee skills management, explainable training recommendations, and supervisor review. Automated testing verifies the existing core API functionality, while continuous integration supports reliable collaborative development.
+The updated QueueReady REST API provides eight endpoints supporting employee skills management, workforce gap analysis, explainable training recommendations, and supervisor review.
 
-This specification documents the implemented API behavior and distinguishes verified functionality from planned enhancements.
+The expanded automated test suite verifies implemented functionality and provides a foundation for future system development.
